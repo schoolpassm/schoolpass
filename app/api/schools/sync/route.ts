@@ -101,6 +101,8 @@ export async function POST(req: NextRequest) {
             level: mapNeisSchoolLevel(row.SCHUL_KND_SC_NM),
             address: row.ORG_RDNMA ?? "",
             phone: row.ORG_TELNO ?? "",
+            // 팩스는 값이 있을 때만 갱신 — 수기 입력한 번호를 빈 값으로 덮어쓰지 않는다.
+            ...(row.ORG_FAXNO && { fax: row.ORG_FAXNO }),
             neisSchoolCode: row.SD_SCHUL_CODE,
             isClosed: false,
             isNewlyOpened,

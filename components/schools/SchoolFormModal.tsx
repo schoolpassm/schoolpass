@@ -29,6 +29,7 @@ export function SchoolFormModal({ open, onClose, school }: Props) {
     level: (school?.level ?? "고등학교") as SchoolLevel,
     address: school?.address ?? "",
     phone: school?.phone ?? "",
+    fax: school?.fax ?? "",
     adminOfficePhone: school?.adminOfficePhone ?? "",
     email: school?.email ?? "",
     contactName: school?.contactName ?? "",
@@ -92,6 +93,9 @@ export function SchoolFormModal({ open, onClose, school }: Props) {
         </Field>
         <Field label="전화번호 (학교 대표)">
           <Input value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+        </Field>
+        <Field label="팩스번호">
+          <Input value={form.fax} onChange={(e) => set("fax", e.target.value)} />
         </Field>
         <Field label="행정실">
           <Input value={form.adminOfficePhone} onChange={(e) => set("adminOfficePhone", e.target.value)} />

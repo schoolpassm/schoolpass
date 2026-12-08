@@ -97,7 +97,10 @@ export function SchoolDetailHeader({ school }: { school: SchoolDoc }) {
                 </span>
               )}
             </p>
-            <p className="text-sm text-ink-500">{school.address}</p>
+            <p className="text-sm text-ink-500">
+              {school.address}
+              {school.fax && ` · 팩스 ${school.fax}`}
+            </p>
             {(school.contactName || school.contactPhone || school.contactEmail) && (
               <p className="mt-1 text-sm font-medium text-ink-700">
                 학교 담당자: {school.contactName ?? "성함 미입력"}

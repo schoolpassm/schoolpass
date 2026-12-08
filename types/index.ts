@@ -61,6 +61,7 @@ export interface SchoolDoc extends BaseDoc {
   lat?: number;
   lng?: number;
   phone?: string;
+  fax?: string; // 팩스번호 (NEIS 동기화 또는 수기 입력)
   adminOfficePhone?: string; // 행정실
   email?: string;
   // --- 학교측 담당자(개인) 연락처 — 대표 전화/이메일(위)과 별개, 통화 후 개인 메일 발송/휴대폰 저장용 ---

@@ -46,6 +46,7 @@ export interface NeisSchoolRow {
   LCTN_SC_NM: string; // 지역명 (시/군/구)
   ORG_RDNMA?: string; // 도로명주소
   ORG_TELNO?: string; // 전화번호
+  ORG_FAXNO?: string; // 팩스번호
   HMPG_ADRES?: string; // 홈페이지
   FOND_SC_NM?: string; // 설립구분 (공립/사립 등)
   FOND_YMD?: string; // 설립일자 (YYYYMMDD) — 신설학교 자동감지용
