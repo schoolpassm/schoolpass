@@ -4,7 +4,7 @@ import { fetchNeisSchools, fetchNeisPage, mapNeisSchoolLevel, NEIS_REGION_CODES,
 import { FieldValue } from "firebase-admin/firestore";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300; // 대량 학교 동기화 대비 (Vercel Pro 기준, Hobby는 60초 제한에 유의)
+export const maxDuration = 60; // 대량 학교 동기화 대비 (Vercel Pro 기준, Hobby는 60초 제한에 유의)
 
 /**
  * 확장성 설계
@@ -158,10 +158,14 @@ async function handleSync(req: NextRequest) {
       const closed = await markClosedSchools(db, String(body.regionName ?? ""), Number(body.runStartedAt) || 0);
       return NextResponse.json({ ok: true, closedDetected: closed });
     }
-    const pageSize = Math.min(Number(body.pageSize) || 200, 300);
+    const pageSize = Math.min(Number(body.pageSize) || 100, 300);
+    const t0 = Date.now();
     const { rows, total } = await fetchNeisPage(regionCode, body.page, pageSize, schoolName);
+    const neisMs = Date.now() - t0;
     const r = await upsertNeisRows(db, rows);
     return NextResponse.json({
+      neisMs,
+      totalMs: Date.now() - t0,
       ok: true,
       created: r.created,
       updated: r.updated,

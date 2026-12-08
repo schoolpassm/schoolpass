@@ -47,11 +47,11 @@ export function NeisSyncModal({ open, onClose }: { open: boolean; onClose: () =>
       let regionName = "";
       let page = 1;
       for (;;) {
-        const r = await call({ page, pageSize: 200 });
+        const r = await call({ page, pageSize: 100 });
         created += r.created ?? 0;
         updated += r.updated ?? 0;
         if (r.regionName) regionName = r.regionName;
-        setProgress(`${Math.min(page * 200, r.total ?? page * 200)} / ${r.total ?? "?"}곳 처리 중`);
+        setProgress(`${Math.min(page * 100, r.total ?? page * 100)} / ${r.total ?? "?"}곳 처리 중 (NEIS ${r.neisMs}ms)`);
         if (!r.hasMore) break;
         page += 1;
       }

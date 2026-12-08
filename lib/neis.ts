@@ -117,7 +117,7 @@ export async function fetchNeisPage(
   });
   if (schoolName) params.set("SCHUL_NM", schoolName);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), 7000);
   try {
     const res = await fetch(`${NEIS_BASE_URL}?${params.toString()}`, { cache: "no-store", signal: controller.signal });
     if (!res.ok) throw new Error(`NEIS API 요청 실패: ${res.status}`);
@@ -126,7 +126,7 @@ export async function fetchNeisPage(
     if (!body) return { rows: [], total: 0 };
     return { rows: body[1]?.row ?? [], total: body[0]?.head?.[0]?.list_total_count ?? 0 };
   } catch (e) {
-    if (e instanceof Error && e.name === "AbortError") throw new Error("NEIS 서버 응답 지연(15초 초과)");
+    if (e instanceof Error && e.name === "AbortError") throw new Error("NEIS 서버 응답 지연(7초 초과) — 나이스 서버가 느리거나 Vercel에서의 접속이 막혔을 수 있습니다");
     throw e;
   } finally {
     clearTimeout(timer);
