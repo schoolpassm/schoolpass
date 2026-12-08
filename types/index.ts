@@ -158,7 +158,7 @@ export interface AiScoreFactor {
 }
 
 /** schools/{schoolId}/activities - 전화/이메일/문자/방문 기록 통합 타임라인 */
-export type ActivityType = "call" | "email" | "sms" | "visit" | "memo" | "status_change";
+export type ActivityType = "call" | "email" | "sms" | "fax" | "visit" | "memo" | "status_change";
 
 export interface SchoolActivityDoc extends BaseDoc {
   type: ActivityType;

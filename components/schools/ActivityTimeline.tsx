@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Phone, Mail, MessageSquare, MapPin, StickyNote, RefreshCw } from "lucide-react";
+import { Phone, Mail, MessageSquare, MapPin, StickyNote, RefreshCw, Printer } from "lucide-react";
 import { useCollection } from "@/lib/hooks/useCollection";
 import { orderBy } from "firebase/firestore";
 import { ActivityType, SchoolActivityDoc, SchoolStatus, PIPELINE_STAGE_LABELS } from "@/types";
@@ -18,6 +18,7 @@ const TYPE_META: Record<ActivityType, { label: string; icon: any; color: string 
   call: { label: "전화", icon: Phone, color: "text-primary-600 bg-primary-50" },
   email: { label: "이메일", icon: Mail, color: "text-violet-600 bg-violet-50" },
   sms: { label: "문자", icon: MessageSquare, color: "text-emerald-600 bg-emerald-50" },
+  fax: { label: "팩스", icon: Printer, color: "text-teal-600 bg-teal-50" },
   visit: { label: "방문", icon: MapPin, color: "text-amber-600 bg-amber-50" },
   memo: { label: "메모", icon: StickyNote, color: "text-gray-600 bg-gray-100" },
   status_change: { label: "상태변경", icon: RefreshCw, color: "text-sky-600 bg-sky-50" },
@@ -28,6 +29,7 @@ const FILTERS: { key: ActivityType | "all"; label: string }[] = [
   { key: "call", label: "전화기록" },
   { key: "email", label: "이메일기록" },
   { key: "sms", label: "문자기록" },
+  { key: "fax", label: "팩스기록" },
   { key: "visit", label: "방문기록" },
   { key: "memo", label: "메모" },
 ];
@@ -103,6 +105,7 @@ export function ActivityTimeline({ schoolId, currentStatus }: { schoolId: string
             <option value="call">전화</option>
             <option value="email">이메일</option>
             <option value="sms">문자</option>
+            <option value="fax">팩스</option>
             <option value="visit">방문</option>
             <option value="memo">메모</option>
           </select>

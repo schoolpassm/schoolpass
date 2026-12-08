@@ -160,7 +160,7 @@ export async function addSchoolActivity(
     updatedAt: serverTimestamp(),
   });
   // 최근 접촉일 갱신 ("이번주 전화 대상" 계산에 사용) — 상세/요약 컬렉션 동시 갱신
-  if (activity.type === "call" || activity.type === "email" || activity.type === "sms" || activity.type === "visit") {
+  if (activity.type === "call" || activity.type === "email" || activity.type === "sms" || activity.type === "fax" || activity.type === "visit") {
     batch.update(doc(db, DETAIL, schoolId), { lastContactedAt: serverTimestamp() });
     batch.set(doc(db, SUMMARY, schoolId), { lastContactedAt: serverTimestamp() }, { merge: true });
   }
@@ -178,7 +178,7 @@ export async function addSchoolActivity(
   // 담당자 자동 지정: 이 학교에 아직 담당자가 없는 상태에서 누군가 전화/이메일/문자/방문을 기록하면,
   // 그 사람이 자동으로 담당자가 된다 (이미 담당자가 있으면 건드리지 않음)
   if (
-    (activity.type === "call" || activity.type === "email" || activity.type === "sms" || activity.type === "visit") &&
+    (activity.type === "call" || activity.type === "email" || activity.type === "sms" || activity.type === "fax" || activity.type === "visit") &&
     activity.authorUid
   ) {
     const schoolSnap = await getDoc(doc(db, DETAIL, schoolId));
@@ -231,6 +231,7 @@ export async function bulkImportSchools(rows: SchoolRow[], uid: string) {
         level: row.level,
         address: row.address,
         phone: row.phone,
+        ...(row.fax && { fax: row.fax }),
         adminOfficePhone: row.adminOfficePhone,
         email: row.email,
         studentCount: row.studentCount,

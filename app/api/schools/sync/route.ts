@@ -99,9 +99,9 @@ export async function POST(req: NextRequest) {
             name: row.SCHUL_NM,
             region: row.LCTN_SC_NM || row.ATPT_OFCDC_SC_NM,
             level: mapNeisSchoolLevel(row.SCHUL_KND_SC_NM),
-            address: row.ORG_RDNMA ?? "",
-            phone: row.ORG_TELNO ?? "",
-            // 팩스는 값이 있을 때만 갱신 — 수기 입력한 번호를 빈 값으로 덮어쓰지 않는다.
+            // 주소·전화·팩스는 NEIS에 값이 있을 때만 갱신 — 수기/엑셀로 넣은 값을 빈 값으로 덮어쓰지 않는다.
+            ...(row.ORG_RDNMA && { address: row.ORG_RDNMA }),
+            ...(row.ORG_TELNO && { phone: row.ORG_TELNO }),
             ...(row.ORG_FAXNO && { fax: row.ORG_FAXNO }),
             neisSchoolCode: row.SD_SCHUL_CODE,
             isClosed: false,
@@ -114,8 +114,8 @@ export async function POST(req: NextRequest) {
             name: masterFields.name,
             region: masterFields.region,
             level: masterFields.level,
-            address: masterFields.address,
-            phone: masterFields.phone,
+            ...(row.ORG_RDNMA && { address: row.ORG_RDNMA }),
+            ...(row.ORG_TELNO && { phone: row.ORG_TELNO }),
             isNewlyOpened,
             updatedAt: FieldValue.serverTimestamp(),
           };

@@ -27,6 +27,7 @@ export interface SchoolRow {
   level: string;
   address: string;
   phone: string;
+  fax?: string;
   adminOfficePhone: string;
   email: string;
   eduOfficeName: string;
@@ -76,6 +77,7 @@ export async function parseSchoolExcel(file: File): Promise<SchoolRow[]> {
     level: String(r["학교급"] ?? "고등학교"),
     address: String(r["주소"] ?? ""),
     phone: String(r["전화번호"] ?? ""),
+    fax: String(r["팩스번호"] ?? ""),
     adminOfficePhone: String(r["행정실"] ?? ""),
     email: String(r["이메일"] ?? ""),
     eduOfficeName: String(r["교육지원청"] ?? ""),
@@ -98,6 +100,7 @@ export function downloadSchoolTemplate() {
         학교급: "고등학교",
         주소: "경기도 용인시 처인구 ...",
         전화번호: "031-000-0000",
+        팩스번호: "031-000-0002",
         행정실: "031-000-0001",
         이메일: "school@example.go.kr",
         교육지원청: "용인교육지원청",
