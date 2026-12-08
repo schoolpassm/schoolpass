@@ -27,7 +27,14 @@ export function NeisSyncModal({ open, onClose }: { open: boolean; onClose: () =>
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ regionCodes: [regionCode] }),
       });
-      const json = await res.json();
+      const text = await res.text();
+      let json: any = null;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        // 서버가 JSON이 아닌 오류 페이지를 돌려준 경우(시간 초과·함수 오류 등) — 상태코드와 앞부분을 보여준다
+        throw new Error(`서버 응답 오류 (HTTP ${res.status}): ${text.slice(0, 120)}`);
+      }
       if (!res.ok) throw new Error(json?.error || "동기화 실패");
       setResult({ created: json.created, updated: json.updated, closedDetected: json.closedDetected });
     } catch (e: any) {

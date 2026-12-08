@@ -45,6 +45,16 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // 어떤 예외가 나도 Vercel의 HTML 오류 페이지 대신 JSON으로 원인을 돌려준다(화면에서 원인 확인용).
+  try {
+    return await handleSync(req);
+  } catch (e) {
+    console.error("NEIS sync fatal error:", e);
+    return NextResponse.json({ error: `동기화 서버 오류: ${e instanceof Error ? e.message : String(e)}` }, { status: 500 });
+  }
+}
+
+async function handleSync(req: NextRequest) {
   try {
     await assertAuthorized(req);
   } catch (e) {
