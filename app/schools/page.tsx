@@ -14,6 +14,7 @@ import { SchoolTable } from "@/components/schools/SchoolTable";
 import { SchoolFormModal } from "@/components/schools/SchoolFormModal";
 import { NeisSyncModal } from "@/components/schools/NeisSyncModal";
 import { StudentCountSyncModal } from "@/components/schools/StudentCountSyncModal";
+import { ContactsExcelModal } from "@/components/schools/ContactsExcelModal";
 import { BulkScoreModal } from "@/components/schools/BulkScoreModal";
 import { RegionTagModal } from "@/components/schools/RegionTagModal";
 import { useSchoolsPaginated } from "@/lib/hooks/useSchoolsPaginated";
@@ -43,6 +44,7 @@ function SchoolsPageInner() {
   const [formOpen, setFormOpen] = useState(false);
   const [neisOpen, setNeisOpen] = useState(false);
   const [studentCountOpen, setStudentCountOpen] = useState(false);
+  const [contactsOpen, setContactsOpen] = useState(false);
   const [bulkScoreOpen, setBulkScoreOpen] = useState(false);
   const [nearbyOpen, setNearbyOpen] = useState(false);
   const [regionTagOpen, setRegionTagOpen] = useState(false);
@@ -165,6 +167,9 @@ function SchoolsPageInner() {
           </Button>
           <Button variant="secondary" size="sm" onClick={() => setStudentCountOpen(true)}>
             <Users size={14} /> 공공데이터 동기화
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setContactsOpen(true)}>
+            <FileDown size={14} /> 연락처 엑셀 받기
           </Button>
           <Button variant="secondary" size="sm" onClick={() => setBulkScoreOpen(true)}>
             <Sparkles size={14} /> AI 점수 일괄 매기기
@@ -365,6 +370,7 @@ function SchoolsPageInner() {
       <SchoolFormModal open={formOpen} onClose={() => setFormOpen(false)} />
       <NeisSyncModal open={neisOpen} onClose={() => setNeisOpen(false)} />
       <StudentCountSyncModal open={studentCountOpen} onClose={() => setStudentCountOpen(false)} />
+      <ContactsExcelModal open={contactsOpen} onClose={() => setContactsOpen(false)} />
       <BulkScoreModal open={bulkScoreOpen} onClose={() => setBulkScoreOpen(false)} />
       <RegionTagModal open={regionTagOpen} onClose={() => setRegionTagOpen(false)} />
     </AppShell>
