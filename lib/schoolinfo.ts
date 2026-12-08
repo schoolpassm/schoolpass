@@ -19,6 +19,7 @@ export const SCHOOLINFO_LEVEL_CODES: { code: string; label: string }[] = [
 ];
 
 export type SchoolinfoCategory =
+  | "basic_info"
   | "student_count"
   | "teacher_count"
   | "finance"
@@ -36,6 +37,8 @@ export interface SchoolinfoCategoryMeta {
 }
 
 export const SCHOOLINFO_CATEGORIES: Record<SchoolinfoCategory, SchoolinfoCategoryMeta> = {
+  // 학교기본정보(apiType 0): 팩스·행정실 전화 수집용 — 대표전화(phone)는 NEIS 값을 유지하고 건드리지 않는다.
+  basic_info: { apiType: "0", label: "학교 기본정보(팩스·행정실 전화)" },
   student_count: { apiType: "09", label: "학생수·학급수" },
   teacher_count: { apiType: "22", label: "교직원수" },
   // depthNo(10:예산 20:결산) + depthNo2(1:세입예산 2:세출예산 3:세입결산 4:세출결산) 둘 다 필수.
@@ -65,6 +68,16 @@ export function extractFieldsForCategory(category: SchoolinfoCategory, row: Scho
   const common: Record<string, unknown> = row.JU_ORG_NM ? { eduOfficeName: String(row.JU_ORG_NM) } : {};
 
   switch (category) {
+    case "basic_info": {
+      // 값이 있을 때만 반영 — 수기로 넣은 번호를 빈 값으로 덮어쓰지 않는다.
+      const text = (v: unknown) => {
+        const t = String(v ?? "").trim();
+        return t || undefined;
+      };
+      const fax = text(row.PERC_FAXNO);
+      const adminOfficePhone = text(row.USER_TELNO_GA); // 행정실 전화번호
+      return { ...common, ...(fax && { fax }), ...(adminOfficePhone && { adminOfficePhone }) };
+    }
     case "student_count": {
       const studentCount = num(row.COL_S_SUM);
       const classCount = num(row.COL_C_SUM);
