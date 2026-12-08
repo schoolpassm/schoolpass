@@ -52,6 +52,14 @@ export function Sidebar() {
         <div>
           <p className="text-sm font-bold text-ink-900 leading-tight">SchoolPass</p>
           <p className="text-[11px] text-ink-500 leading-tight">영업 CRM</p>
+          <p
+            className="mt-0.5 text-[10px] text-ink-300 leading-tight"
+            title={`빌드 ${process.env.NEXT_PUBLIC_APP_BUILD_AT ?? ""}`}
+          >
+            v{process.env.NEXT_PUBLIC_APP_VERSION}
+            {process.env.NEXT_PUBLIC_APP_COMMIT && ` · ${process.env.NEXT_PUBLIC_APP_COMMIT}`}
+            {process.env.NEXT_PUBLIC_APP_BUILD_AT && ` · ${process.env.NEXT_PUBLIC_APP_BUILD_AT.slice(5, 10).replace("-", ".")}`}
+          </p>
         </div>
       </div>
 
