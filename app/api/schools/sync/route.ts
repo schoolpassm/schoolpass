@@ -45,6 +45,15 @@ export async function GET(req: NextRequest) {
 }
 
 
+/** 어느 단계에서 멈추는지 알 수 있게, 단계별로 시간 제한을 걸고 초과 시 단계 이름이 담긴 오류를 던진다. */
+function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} 단계가 ${ms / 1000}초 안에 끝나지 않았습니다`)), ms);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+}
+
 /** NEIS 행(최대 300건)을 schools_detail/summary에 upsert한다. 영업 필드는 건드리지 않는다. */
 async function upsertNeisRows(db: FirebaseFirestore.Firestore, chunk: NeisSchoolRow[]) {
   let created = 0;
@@ -134,7 +143,7 @@ export async function POST(req: NextRequest) {
 
 async function handleSync(req: NextRequest) {
   try {
-    await assertAuthorized(req);
+    await withTimeout(assertAuthorized(req), 10000, "로그인·권한 확인(Firebase)");
   } catch (e) {
     if (e instanceof Response) return e;
     const message = e instanceof Error ? e.message : "알 수 없는 오류";
@@ -162,7 +171,7 @@ async function handleSync(req: NextRequest) {
     const t0 = Date.now();
     const { rows, total } = await fetchNeisPage(regionCode, body.page, pageSize, schoolName);
     const neisMs = Date.now() - t0;
-    const r = await upsertNeisRows(db, rows);
+    const r = await withTimeout(upsertNeisRows(db, rows), 20000, "Firestore 저장");
     return NextResponse.json({
       neisMs,
       totalMs: Date.now() - t0,
