@@ -99,6 +99,40 @@ export async function fetchNeisSchools(
   return results;
 }
 
+/** 한 페이지만 가져온다(함수 시간 제한 안에서 끝내기 위한 나눠 호출용). */
+export async function fetchNeisPage(
+  regionCode: string,
+  pageIndex: number,
+  pageSize: number,
+  schoolName?: string
+): Promise<{ rows: NeisSchoolRow[]; total: number }> {
+  const apiKey = process.env.NEIS_API_KEY;
+  if (!apiKey) throw new Error("NEIS_API_KEY 환경변수가 설정되지 않았습니다.");
+  const params = new URLSearchParams({
+    KEY: apiKey,
+    Type: "json",
+    pIndex: String(pageIndex),
+    pSize: String(pageSize),
+    ATPT_OFCDC_SC_CODE: regionCode,
+  });
+  if (schoolName) params.set("SCHUL_NM", schoolName);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(`${NEIS_BASE_URL}?${params.toString()}`, { cache: "no-store", signal: controller.signal });
+    if (!res.ok) throw new Error(`NEIS API 요청 실패: ${res.status}`);
+    const json = await res.json();
+    const body = json.schoolInfo;
+    if (!body) return { rows: [], total: 0 };
+    return { rows: body[1]?.row ?? [], total: body[0]?.head?.[0]?.list_total_count ?? 0 };
+  } catch (e) {
+    if (e instanceof Error && e.name === "AbortError") throw new Error("NEIS 서버 응답 지연(15초 초과)");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** NEIS 학교종류명 → 우리 시스템의 SchoolLevel 값으로 매핑 */
 export function mapNeisSchoolLevel(kndName: string): "초등학교" | "중학교" | "고등학교" | "특수학교" | "유치원" {
   if (kndName.includes("초등")) return "초등학교";

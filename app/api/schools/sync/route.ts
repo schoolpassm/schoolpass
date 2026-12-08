@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { fetchNeisSchools, mapNeisSchoolLevel, NEIS_REGION_CODES } from "@/lib/neis";
+import { fetchNeisSchools, fetchNeisPage, mapNeisSchoolLevel, NEIS_REGION_CODES, NeisSchoolRow } from "@/lib/neis";
 import { FieldValue } from "firebase-admin/firestore";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +44,84 @@ export async function GET(req: NextRequest) {
   return POST(req);
 }
 
+
+/** NEIS 행(최대 300건)을 schools_detail/summary에 upsert한다. 영업 필드는 건드리지 않는다. */
+async function upsertNeisRows(db: FirebaseFirestore.Firestore, chunk: NeisSchoolRow[]) {
+  let created = 0;
+  let updated = 0;
+  let regionName: string | undefined;
+  // 이번 청크(최대 300건)에 한해서만 존재 여부를 확인 — 전체 컬렉션 스캔이 아니라
+  // "이번에 동기화하는 학교들"에 비례하는 읽기만 발생한다.
+  const existSnaps = await Promise.all(
+    chunk.map((row) => db.collection("schools_detail").doc(row.SD_SCHUL_CODE).get())
+  );
+
+  const batch = db.batch();
+  chunk.forEach((row, idx) => {
+    
+    regionName = row.LCTN_SC_NM || row.ATPT_OFCDC_SC_NM;
+    const exists = existSnaps[idx].exists;
+    const detailRef = db.collection("schools_detail").doc(row.SD_SCHUL_CODE);
+    const summaryRef = db.collection("schools_summary").doc(row.SD_SCHUL_CODE);
+
+    const foundYear = row.FOND_YMD && row.FOND_YMD.length >= 4 ? parseInt(row.FOND_YMD.slice(0, 4), 10) : null;
+    const currentYear = new Date().getFullYear();
+    const isNewlyOpened = foundYear != null && !isNaN(foundYear) && currentYear - foundYear <= 3;
+
+    const masterFields = {
+      name: row.SCHUL_NM,
+      region: row.LCTN_SC_NM || row.ATPT_OFCDC_SC_NM,
+      level: mapNeisSchoolLevel(row.SCHUL_KND_SC_NM),
+      // 주소·전화·팩스는 NEIS에 값이 있을 때만 갱신 — 수기/엑셀로 넣은 값을 빈 값으로 덮어쓰지 않는다.
+      ...(row.ORG_RDNMA && { address: row.ORG_RDNMA }),
+      ...(row.ORG_TELNO && { phone: row.ORG_TELNO }),
+      ...(row.ORG_FAXNO && { fax: row.ORG_FAXNO }),
+      neisSchoolCode: row.SD_SCHUL_CODE,
+      isClosed: false,
+      isNewlyOpened,
+      ...(row.FOND_SC_NM && { foundationType: row.FOND_SC_NM }),
+      lastSyncedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    const summaryFields = {
+      name: masterFields.name,
+      region: masterFields.region,
+      level: masterFields.level,
+      ...(row.ORG_RDNMA && { address: row.ORG_RDNMA }),
+      ...(row.ORG_TELNO && { phone: row.ORG_TELNO }),
+      isNewlyOpened,
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+
+    if (exists) {
+      // 이미 등록된 학교: 영업 관련 필드(status/grade/ownerName/tags/note/partnerId)는 건드리지 않고
+      // NEIS 원본 마스터 정보만 갱신한다. (재등장했으므로 폐교 플래그도 다시 해제)
+      batch.set(detailRef, masterFields, { merge: true });
+      batch.set(summaryRef, summaryFields, { merge: true });
+      updated += 1;
+    } else {
+      batch.set(detailRef, {
+        ...masterFields,
+        status: "신규",
+        grade: "C",
+        tags: ["학교알리미동기화"],
+        archived: false,
+        syncedFromNeis: true,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      batch.set(summaryRef, {
+        ...summaryFields,
+        status: "신규",
+        grade: "C",
+        tags: ["학교알리미동기화"],
+      });
+      created += 1;
+    }
+  });
+  await batch.commit();
+  return { created, updated, regionName };
+}
+
 export async function POST(req: NextRequest) {
   // 어떤 예외가 나도 Vercel의 HTML 오류 페이지 대신 JSON으로 원인을 돌려준다(화면에서 원인 확인용).
   try {
@@ -73,6 +151,26 @@ async function handleSync(req: NextRequest) {
 
   const db = getAdminDb();
 
+  // 화면에서 나눠 호출하는 모드: 한 번에 NEIS 1페이지(기본 200건)만 처리해 함수 시간 제한 안에 끝낸다.
+  if (typeof body?.page === "number" || body?.finalize === true) {
+    const regionCode = regionCodes[0];
+    if (body?.finalize === true) {
+      const closed = await markClosedSchools(db, String(body.regionName ?? ""), Number(body.runStartedAt) || 0);
+      return NextResponse.json({ ok: true, closedDetected: closed });
+    }
+    const pageSize = Math.min(Number(body.pageSize) || 200, 300);
+    const { rows, total } = await fetchNeisPage(regionCode, body.page, pageSize, schoolName);
+    const r = await upsertNeisRows(db, rows);
+    return NextResponse.json({
+      ok: true,
+      created: r.created,
+      updated: r.updated,
+      total,
+      regionName: r.regionName,
+      hasMore: body.page * pageSize < total && rows.length > 0,
+    });
+  }
+
   let created = 0;
   let updated = 0;
   let closedDetected = 0;
@@ -87,75 +185,11 @@ async function handleSync(req: NextRequest) {
       for (let i = 0; i < rows.length; i += 300) chunks.push(rows.slice(i, i + 300));
 
       for (const chunk of chunks) {
-        // 이번 청크(최대 300건)에 한해서만 존재 여부를 확인 — 전체 컬렉션 스캔이 아니라
-        // "이번에 동기화하는 학교들"에 비례하는 읽기만 발생한다.
-        const existSnaps = await Promise.all(
-          chunk.map((row) => db.collection("schools_detail").doc(row.SD_SCHUL_CODE).get())
-        );
-
-        const batch = db.batch();
-        chunk.forEach((row, idx) => {
-          seenCodes.add(row.SD_SCHUL_CODE);
-          regionName = row.LCTN_SC_NM || row.ATPT_OFCDC_SC_NM;
-          const exists = existSnaps[idx].exists;
-          const detailRef = db.collection("schools_detail").doc(row.SD_SCHUL_CODE);
-          const summaryRef = db.collection("schools_summary").doc(row.SD_SCHUL_CODE);
-
-          const foundYear = row.FOND_YMD && row.FOND_YMD.length >= 4 ? parseInt(row.FOND_YMD.slice(0, 4), 10) : null;
-          const currentYear = new Date().getFullYear();
-          const isNewlyOpened = foundYear != null && !isNaN(foundYear) && currentYear - foundYear <= 3;
-
-          const masterFields = {
-            name: row.SCHUL_NM,
-            region: row.LCTN_SC_NM || row.ATPT_OFCDC_SC_NM,
-            level: mapNeisSchoolLevel(row.SCHUL_KND_SC_NM),
-            // 주소·전화·팩스는 NEIS에 값이 있을 때만 갱신 — 수기/엑셀로 넣은 값을 빈 값으로 덮어쓰지 않는다.
-            ...(row.ORG_RDNMA && { address: row.ORG_RDNMA }),
-            ...(row.ORG_TELNO && { phone: row.ORG_TELNO }),
-            ...(row.ORG_FAXNO && { fax: row.ORG_FAXNO }),
-            neisSchoolCode: row.SD_SCHUL_CODE,
-            isClosed: false,
-            isNewlyOpened,
-            ...(row.FOND_SC_NM && { foundationType: row.FOND_SC_NM }),
-            lastSyncedAt: FieldValue.serverTimestamp(),
-            updatedAt: FieldValue.serverTimestamp(),
-          };
-          const summaryFields = {
-            name: masterFields.name,
-            region: masterFields.region,
-            level: masterFields.level,
-            ...(row.ORG_RDNMA && { address: row.ORG_RDNMA }),
-            ...(row.ORG_TELNO && { phone: row.ORG_TELNO }),
-            isNewlyOpened,
-            updatedAt: FieldValue.serverTimestamp(),
-          };
-
-          if (exists) {
-            // 이미 등록된 학교: 영업 관련 필드(status/grade/ownerName/tags/note/partnerId)는 건드리지 않고
-            // NEIS 원본 마스터 정보만 갱신한다. (재등장했으므로 폐교 플래그도 다시 해제)
-            batch.set(detailRef, masterFields, { merge: true });
-            batch.set(summaryRef, summaryFields, { merge: true });
-            updated += 1;
-          } else {
-            batch.set(detailRef, {
-              ...masterFields,
-              status: "신규",
-              grade: "C",
-              tags: ["학교알리미동기화"],
-              archived: false,
-              syncedFromNeis: true,
-              createdAt: FieldValue.serverTimestamp(),
-            });
-            batch.set(summaryRef, {
-              ...summaryFields,
-              status: "신규",
-              grade: "C",
-              tags: ["학교알리미동기화"],
-            });
-            created += 1;
-          }
-        });
-        await batch.commit();
+        const r = await upsertNeisRows(db, chunk);
+        chunk.forEach((row) => seenCodes.add(row.SD_SCHUL_CODE));
+        created += r.created;
+        updated += r.updated;
+        if (r.regionName) regionName = r.regionName;
       }
 
       // 폐교 감지: 이 지역에서 NEIS 동기화로 등록됐던 기존 학교 중, 이번 응답에 없는 학교는 폐교로 간주한다.
@@ -212,4 +246,41 @@ async function handleSync(req: NextRequest) {
     regionsSynced: regionCodes.length - failedRegions.length,
     failedRegions,
   });
+}
+
+/**
+ * 폐교 감지(나눠 호출 모드용): 이번 동기화 시작 시각 이후 갱신되지 않은, NEIS 출신 학교를 폐교로 표시한다.
+ * 복합 인덱스가 필요 없도록 동등 조건만 쿼리하고 시각 비교는 메모리에서 한다.
+ */
+async function markClosedSchools(db: FirebaseFirestore.Firestore, regionName: string, runStartedAt: number) {
+  if (!regionName || !runStartedAt) return 0;
+  let closed = 0;
+  let cursor: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+  while (true) {
+    let q = db
+      .collection("schools_detail")
+      .where("region", "==", regionName)
+      .where("syncedFromNeis", "==", true)
+      .where("isClosed", "==", false)
+      .limit(500) as FirebaseFirestore.Query;
+    if (cursor) q = q.startAfter(cursor);
+    const snap = await q.get();
+    if (snap.empty) break;
+    const batch = db.batch();
+    let any = false;
+    snap.docs.forEach((d) => {
+      const last = d.get("lastSyncedAt");
+      const ms = last && typeof last.toMillis === "function" ? last.toMillis() : 0;
+      if (ms < runStartedAt) {
+        batch.set(d.ref, { isClosed: true, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        batch.set(db.collection("schools_summary").doc(d.id), { updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        any = true;
+        closed += 1;
+      }
+    });
+    if (any) await batch.commit();
+    if (snap.docs.length < 500) break;
+    cursor = snap.docs[snap.docs.length - 1];
+  }
+  return closed;
 }

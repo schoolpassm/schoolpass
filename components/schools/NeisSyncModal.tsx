@@ -14,6 +14,7 @@ export function NeisSyncModal({ open, onClose }: { open: boolean; onClose: () =>
   const [syncing, setSyncing] = useState(false);
   const [result, setResult] = useState<{ created: number; updated: number; closedDetected?: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState("");
 
   async function handleSync() {
     if (!firebaseUser) return;
@@ -21,22 +22,41 @@ export function NeisSyncModal({ open, onClose }: { open: boolean; onClose: () =>
     setError(null);
     setResult(null);
     try {
-      const token = await firebaseUser.getIdToken();
-      const res = await fetch("/api/schools/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ regionCodes: [regionCode] }),
-      });
-      const text = await res.text();
-      let json: any = null;
-      try {
-        json = JSON.parse(text);
-      } catch {
-        // 서버가 JSON이 아닌 오류 페이지를 돌려준 경우(시간 초과·함수 오류 등) — 상태코드와 앞부분을 보여준다
-        throw new Error(`서버 응답 오류 (HTTP ${res.status}): ${text.slice(0, 120)}`);
+      // 서버 함수 시간 제한(Vercel)을 넘지 않도록 NEIS를 200건씩 나눠 호출한다.
+      const call = async (payload: Record<string, unknown>) => {
+        const token = await firebaseUser.getIdToken();
+        const res = await fetch("/api/schools/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ regionCodes: [regionCode], ...payload }),
+        });
+        const text = await res.text();
+        let json: any = null;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          throw new Error(`서버 응답 오류 (HTTP ${res.status}): ${text.slice(0, 120)}`);
+        }
+        if (!res.ok) throw new Error(json?.error || "동기화 실패");
+        return json;
+      };
+
+      const runStartedAt = Date.now() - 60 * 1000; // 서버·브라우저 시계 차이 여유 1분
+      let created = 0;
+      let updated = 0;
+      let regionName = "";
+      let page = 1;
+      for (;;) {
+        const r = await call({ page, pageSize: 200 });
+        created += r.created ?? 0;
+        updated += r.updated ?? 0;
+        if (r.regionName) regionName = r.regionName;
+        setProgress(`${Math.min(page * 200, r.total ?? page * 200)} / ${r.total ?? "?"}곳 처리 중`);
+        if (!r.hasMore) break;
+        page += 1;
       }
-      if (!res.ok) throw new Error(json?.error || "동기화 실패");
-      setResult({ created: json.created, updated: json.updated, closedDetected: json.closedDetected });
+      const fin = await call({ finalize: true, regionName, runStartedAt });
+      setResult({ created, updated, closedDetected: fin.closedDetected });
     } catch (e: any) {
       setError(e.message || "동기화 중 오류가 발생했습니다.");
     } finally {
@@ -75,7 +95,7 @@ export function NeisSyncModal({ open, onClose }: { open: boolean; onClose: () =>
           </Button>
           <Button onClick={handleSync} disabled={syncing}>
             <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
-            {syncing ? "동기화 중... (수 분 소요될 수 있음)" : "동기화 실행"}
+            {syncing ? progress || "동기화 중..." : "동기화 실행"}
           </Button>
         </div>
       </div>
