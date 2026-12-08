@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { useMemo, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Plus, Upload, Download, FileDown, Search, RefreshCw, Route, Map as MapIcon, Loader2, Users, Sparkles, LocateFixed, X, Tag as TagIcon } from "lucide-react";
+import { Plus, Upload, Download, FileDown, Search, RefreshCw, Route, Map as MapIcon, Loader2, Users, Sparkles, LocateFixed, X, Tag as TagIcon, Crown } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Input";
@@ -15,6 +15,7 @@ import { SchoolFormModal } from "@/components/schools/SchoolFormModal";
 import { NeisSyncModal } from "@/components/schools/NeisSyncModal";
 import { StudentCountSyncModal } from "@/components/schools/StudentCountSyncModal";
 import { ContactsExcelModal } from "@/components/schools/ContactsExcelModal";
+import { VipTargetModal } from "@/components/schools/VipTargetModal";
 import { BulkScoreModal } from "@/components/schools/BulkScoreModal";
 import { RegionTagModal } from "@/components/schools/RegionTagModal";
 import { useSchoolsPaginated } from "@/lib/hooks/useSchoolsPaginated";
@@ -45,6 +46,7 @@ function SchoolsPageInner() {
   const [neisOpen, setNeisOpen] = useState(false);
   const [studentCountOpen, setStudentCountOpen] = useState(false);
   const [contactsOpen, setContactsOpen] = useState(false);
+  const [vipOpen, setVipOpen] = useState(false);
   const [bulkScoreOpen, setBulkScoreOpen] = useState(false);
   const [nearbyOpen, setNearbyOpen] = useState(false);
   const [regionTagOpen, setRegionTagOpen] = useState(false);
@@ -167,6 +169,9 @@ function SchoolsPageInner() {
           </Button>
           <Button variant="secondary" size="sm" onClick={() => setStudentCountOpen(true)}>
             <Users size={14} /> 공공데이터 동기화
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setVipOpen(true)}>
+            <Crown size={14} /> VIP 타깃 추출
           </Button>
           <Button variant="secondary" size="sm" onClick={() => setContactsOpen(true)}>
             <FileDown size={14} /> 연락처 엑셀 받기
@@ -371,6 +376,7 @@ function SchoolsPageInner() {
       <NeisSyncModal open={neisOpen} onClose={() => setNeisOpen(false)} />
       <StudentCountSyncModal open={studentCountOpen} onClose={() => setStudentCountOpen(false)} />
       <ContactsExcelModal open={contactsOpen} onClose={() => setContactsOpen(false)} />
+      <VipTargetModal open={vipOpen} onClose={() => setVipOpen(false)} />
       <BulkScoreModal open={bulkScoreOpen} onClose={() => setBulkScoreOpen(false)} />
       <RegionTagModal open={regionTagOpen} onClose={() => setRegionTagOpen(false)} />
     </AppShell>
