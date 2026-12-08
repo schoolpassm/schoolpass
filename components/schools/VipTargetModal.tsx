@@ -16,6 +16,7 @@ import {
   assignToStaff,
   compareCandidates,
   cutoffReason,
+  districtOf,
   officeKeyOf,
   regionKeyOf,
   scoreSchool,
@@ -110,7 +111,7 @@ export function VipTargetModal({ open, onClose }: { open: boolean; onClose: () =
         return {
           순위: idx + 1,
           배정담당자: assign.get(s.id) ?? "",
-          "지역(시도/시군구)": `${s.region ?? ""} ${s.district ?? ""}`.trim(),
+          "지역(시도/시군구)": `${s.region ?? ""} ${districtOf(c.detail?.address ?? s.address, s.region, s.district)}`.trim(),
           관할교육지원청: s.eduOfficeName ?? "",
           학교명: s.name,
           학교급: s.level,

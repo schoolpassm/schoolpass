@@ -126,14 +126,32 @@ export function compareCandidates(a: VipCandidate, b: VipCandidate): number {
   return Number(!!b.summary.isNewlyOpened) - Number(!!a.summary.isNewlyOpened);
 }
 
-/** 지역(시도 → 시군구 → 교육지원청 → 학교명) 순으로 정렬한 뒤 담당자 수만큼 연속 구간으로 나눠 배정한다. */
+/** 담당자 배분 시 지리적으로 가까운 권역이 연속되도록 하는 순서 (서울 → 경기 → 인천 → 충청권 → 그 외) */
+const GEO_ORDER = ["서울", "경기", "인천", "충청남", "세종", "대전", "충청북", "강원", "경상북", "대구", "경상남", "부산", "울산", "전라북", "광주", "전라남", "제주"];
+function geoIndex(region: string): number {
+  const i = GEO_ORDER.findIndex((k) => region.includes(k));
+  return i < 0 ? 99 : i;
+}
+
+/** 주소에서 시군구를 뽑는다 (summary.district가 비어 있는 학교가 많아 주소 기준으로 보완). 예: "경기도 수원시 영통구 …" → "수원시 영통구" */
+export function districtOf(address: string | undefined, region: string | undefined, district?: string): string {
+  if (district) return district;
+  if ((region ?? "").startsWith("세종")) return "세종시";
+  const t = (address ?? "").split(/\s+/);
+  if (t.length >= 3 && t[1].endsWith("시") && t[2].endsWith("구")) return `${t[1]} ${t[2]}`;
+  return t.length > 1 ? t[1] : "";
+}
+
+/** 지역(권역 지리순 → 교육지원청 → 시군구 → 학교명) 순으로 정렬한 뒤 담당자 수만큼 연속 구간으로 나눠 배정한다. */
 export function assignToStaff(list: VipCandidate[], staff: string[]): Map<string, string> {
-  const sorted = [...list].sort((a, b) =>
-    `${a.summary.region}|${a.summary.district ?? ""}|${a.summary.eduOfficeName ?? ""}|${a.summary.name}`.localeCompare(
-      `${b.summary.region}|${b.summary.district ?? ""}|${b.summary.eduOfficeName ?? ""}|${b.summary.name}`,
+  const sorted = [...list].sort((a, b) => {
+    const g = geoIndex(a.summary.region ?? "") - geoIndex(b.summary.region ?? "");
+    if (g !== 0) return g;
+    return `${a.summary.eduOfficeName ?? ""}|${districtOf(a.summary.address, a.summary.region, a.summary.district)}|${a.summary.name}`.localeCompare(
+      `${b.summary.eduOfficeName ?? ""}|${districtOf(b.summary.address, b.summary.region, b.summary.district)}|${b.summary.name}`,
       "ko"
-    )
-  );
+    );
+  });
   const per = Math.ceil(sorted.length / staff.length);
   const map = new Map<string, string>();
   sorted.forEach((c, i) => map.set(c.summary.id, staff[Math.min(Math.floor(i / per), staff.length - 1)]));
